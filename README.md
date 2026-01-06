@@ -168,6 +168,16 @@ This is a proof of concept and has several limitations:
 
 * **Hardcoded configuration** - The test query and MCP server configurations are hardcoded. A real application would accept user input and support configuration files.
 
+## AI / LLM Usage Disclosure
+
+This project was developed with AI assistance:
+
+* **Claude (Opus 4.5 and Sonnet 4.5)** - Used via Claude Code to assist with code implementation, debugging, and documentation. This included writing the MCP integration, agent loop, LLM client, and README content.
+
+* **ChatGPT 5.2** - Used to generate the project logo (logo.png).
+
+All code and documentation was directed by human prompts, reviewed for correctness, and approved by the author before inclusion. The AI tools served as coding assistants under human supervision, not autonomous agents.
+
 ## License
 
 [MIT License](https://opensource.org/license/mit) - Copyright (c) Rachel Bowyer 2025, 2026
