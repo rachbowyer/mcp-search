@@ -90,7 +90,7 @@ class LlamaCppClient:
         max_tokens: int = DEFAULT_MAX_TOKENS,
         temperature: float = DEFAULT_TEMPERATURE,
         top_p: float = DEFAULT_TOP_P,
-    ) -> dict:
+    ) -> tuple[dict, dict | None]:
         """Generate a response with tool calling support.
 
         Args:
@@ -101,9 +101,12 @@ class LlamaCppClient:
             top_p: Nucleus sampling threshold (0.0-1.0).
 
         Returns:
-            The assistant's message dict, which may contain:
-            - content: text response (may be None if tool_calls present)
-            - tool_calls: list of tool call requests (optional)
+            Tuple of (message, usage) where:
+            - message: The assistant's message dict, which may contain:
+              - content: text response (may be None if tool_calls present)
+              - tool_calls: list of tool call requests (optional)
+            - usage: Token usage dict with prompt_tokens, completion_tokens, etc.
+                     May be None if not provided by the server.
 
         Raises:
             requests.HTTPError: If the server returns an error response.
@@ -127,4 +130,4 @@ class LlamaCppClient:
         response.raise_for_status()
 
         data = response.json()
-        return data["choices"][0]["message"]
+        return data["choices"][0]["message"], data.get("usage")

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import time
 from contextlib import AsyncExitStack
 
 from mcp import ClientSession, StdioServerParameters
@@ -204,9 +205,17 @@ async def run_agent_loop(user_query: str) -> None:
                 else:
                     print(f"[{role}]: {msg.get('content', '')}")
 
-            response = llm.generate_with_tools(messages, tools=openai_tools)
+            llm_start = time.perf_counter()
+            response, usage = llm.generate_with_tools(messages, tools=openai_tools)
+            llm_elapsed = time.perf_counter() - llm_start
 
-            print(f"\n--- RESPONSE ---")
+            print(f"\n--- RESPONSE (took {llm_elapsed:.2f}s) ---")
+            if usage:
+                prompt_tokens = usage.get("prompt_tokens", 0)
+                completion_tokens = usage.get("completion_tokens", 0)
+                reasoning_tokens = usage.get("reasoning_tokens", 0)
+                total_tokens = usage.get("total_tokens", 0)
+                print(f"Tokens: input={prompt_tokens}, output={completion_tokens}, reasoning={reasoning_tokens}, total={total_tokens}")
             print(json.dumps(response, indent=2))
 
             tool_calls = response.get("tool_calls")
@@ -234,9 +243,11 @@ async def run_agent_loop(user_query: str) -> None:
                 print(f"Tool: {tool_name}")
                 print(f"Arguments: {json.dumps(arguments, indent=2)}")
 
+                tool_start = time.perf_counter()
                 tool_result = await execute_tool(tool_to_session, tool_name, arguments)
+                tool_elapsed = time.perf_counter() - tool_start
 
-                print(f"\n--- TOOL RESULT ---")
+                print(f"\n--- TOOL RESULT (took {tool_elapsed:.2f}s) ---")
                 print(tool_result[:500] + "..." if len(tool_result) > 500 else tool_result)
 
                 tool_call_id = tool_call.get("id", f"call_{iteration}_{tool_name}")
