@@ -20,6 +20,38 @@ This project demonstrates how to integrate web search and page fetching tools wi
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph Agent["main.py"]
+        AL[Agent Loop]
+    end
+
+    subgraph LLM["Local LLM"]
+        LS[llama.cpp Server]
+    end
+
+    subgraph MCP["MCP Servers"]
+        GS["@adenot/mcp-google-search"]
+        FT[mcp-server-fetch]
+    end
+
+    subgraph External["External Services"]
+        GAPI[Google Search API]
+        WEB[Web Pages]
+    end
+
+    AL -->|"Chat Completions API<br/>(messages + tools)"| LS
+    LS -->|"Response<br/>(text or tool_calls)"| AL
+
+    AL -->|"MCP: call_tool(search)"| GS
+    GS -->|"Search results"| AL
+    GS -->|"HTTP"| GAPI
+
+    AL -->|"MCP: call_tool(fetch)"| FT
+    FT -->|"Page content (markdown)"| AL
+    FT -->|"HTTP"| WEB
+```
+
 The project uses the OpenAI Chat Completions API format, which is supported by:
 - llama.cpp server
 - Older OpenAI models
