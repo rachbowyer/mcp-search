@@ -1,60 +1,137 @@
-## MCP Search Server
-This project is a proof of concept of adding search capability to a LLM using MCP. It is useful 
+# MCP Search
 
-* With local LLMs as these don't have built in search tools
-* With
- cloud LLMs where there is not a built in search tool available
-* Where control over the search process is needed. For example, optimising the cost of search (especially search tokens) in a specific domain.
+A proof of concept for adding web search and web fetch capabilities to a local LLM using the Model Context Protocol (MCP).
 
-This project uses the Open AI "Completions" API. This works with local LLMs and older Open AI models. Later models need the newer Responses interface, but it is a simple matter to add a new client to the project if required
+## Overview
 
+This project demonstrates how to integrate web search and page fetching tools with a local LLM through MCP. It implements an agent loop that:
 
-## Local gpt-oss-120b
+1. Sends user queries to a local LLM with tool definitions
+2. Parses the LLM's response for tool calls
+3. Executes tools via MCP servers (Google Search, web fetch)
+4. Returns results to the LLM for further processing
+5. Repeats until the LLM provides a final answer
 
-This is example of how to run the gpt-oss-120b model on a local workstation using llama.cpp.
+## Use Cases
 
+* **Local LLMs** - Add search capabilities to models that don't have built-in tools
+* **Cloud LLMs** - Use with models that lack native search functionality
+* **Custom search control** - Optimise search costs or tailor search behaviour for specific domains
 
-     cd ~/llama.cpp/
-     ./build/bin/llama-server \
-       -m /home/rachel/.cache/llama.cpp/ggml-org_gpt-oss-120b-GGUF_gpt-oss-120b-mxfp4-00001-of-00003.gguf \
-       -c 32768 \
-       --host 0.0.0.0 \
-       --port 8080 \
-       -ngl 40 \
-       -ot ".ffn_.*_exps.=CPU" \
-       -fa 1 \
-       -b 2048 \
-       -ub 2048 \
-       --jinja \
-       --threads 12
+## Architecture
 
+The project uses the OpenAI Chat Completions API format, which is supported by:
+- llama.cpp server
+- Older OpenAI models
+- Many other LLM inference servers
 
-## MCP server supporting Google search
+Two MCP servers provide tool capabilities:
+- **@adenot/mcp-google-search** - Web search via Google Custom Search API
+- **mcp-server-fetch** - Fetches and converts web pages to markdown
 
-TODO - add notes about mcp-google-search including GOOGLE_API_KEY and GOOGLE_SEARCH_ENGINE_ID
+## Prerequisites
 
-### Running using MCP inspector
+- Python 3.13+
+- Conda (for environment management)
+- Node.js/npm (for MCP servers)
+- A local LLM server (e.g., llama.cpp) or compatible API
+- Google Custom Search API credentials
 
-     GOOGLE_API_KEY="REDACTED" \
-     GOOGLE_SEARCH_ENGINE_ID="REDACTED" \
-     npx @modelcontextprotocol/inspector npx -y @adenot/mcp-google-search
+## Installation
 
+### 1. Create Python environment
 
+```bash
+conda create -n mcp-search python=3.13
+conda activate mcp-search
+pip install -r requirements.txt
+```
 
-## MCP server supporting "fetch"
+### 2. Set up Google Search API
 
-TODO - add notes. Note it is needed to allow the LLM to access webpages. XXX chosen as robust  
+1. Create a [Google Cloud project](https://console.cloud.google.com/)
+2. Enable the Custom Search API
+3. Create an API key
+4. Create a [Programmable Search Engine](https://programmablesearchengine.google.com/)
+5. Note your Search Engine ID
 
+### 3. Start a local LLM server
 
+Example using llama.cpp with gpt-oss-120b:
 
-## Python configuration
+```bash
+cd ~/llama.cpp/
+./build/bin/llama-server \
+  -m /path/to/model.gguf \
+  -c 32768 \
+  --host 0.0.0.0 \
+  --port 8080 \
+  -ngl 40 \
+  -fa 1 \
+  -b 2048 \
+  -ub 2048 \
+  --jinja \
+  --threads 12
+```
 
-      conda create -n mcp-search python=3.13 numpy pandas
-      conda activate mcp-search
-      pip install -r requirements.txt
-      
+## Usage
 
+Run the agent with your API credentials:
 
-## Running the script
+```bash
+GOOGLE_API_KEY="your-api-key" \
+GOOGLE_SEARCH_ENGINE_ID="your-search-engine-id" \
+python3 src/main.py
+```
 
-     ❯ GOOGLE_API_KEY="REDACTED" GOOGLE_SEARCH_ENGINE_ID="REDACTED" python3 src/main.py
+The test query is currently hardcoded in `src/main.py`. Modify `TEST_QUERY` to change it.
+
+## MCP Servers
+
+### Google Search (@adenot/mcp-google-search)
+
+Provides web search via Google Custom Search API.
+
+**Testing with MCP Inspector:**
+
+```bash
+GOOGLE_API_KEY="your-key" \
+GOOGLE_SEARCH_ENGINE_ID="your-id" \
+npx @modelcontextprotocol/inspector npx -y @adenot/mcp-google-search
+```
+
+### Fetch (mcp-server-fetch)
+
+Fetches web pages and converts them to markdown for LLM consumption.
+
+Installed via pip as part of requirements.txt.
+
+## Project Structure
+
+```
+mcp-search/
+├── src/
+│   ├── main.py         # Agent loop and MCP integration
+│   └── llm_client.py   # LLM client for llama.cpp server
+├── requirements.txt    # Python dependencies
+├── CLAUDE.md          # AI assistant guidelines
+└── README.md          # This file
+```
+
+## Limitations
+
+This is a proof of concept and has several limitations:
+
+* **Not production ready** - This code is intended for exploration and learning, not production use. Error handling is minimal and there are no tests.
+
+* **No JSON validation or retries** - The agent assumes the LLM will always produce valid JSON tool calls. In practice, LLMs sometimes produce malformed JSON or invalid tool arguments. A production system would need validation, retries, and graceful error handling.
+
+* **No stateful sessions** - Each LLM request resends the entire conversation history. This means token counts grow with each iteration. While llama.cpp may cache the KV state internally (reducing compute time), the full message history is still transmitted. A production system could use session IDs or the Assistants API pattern to maintain server-side state.
+
+* **Sequential execution** - Tool calls are executed one at a time. The async code structure (required by the MCP SDK) doesn't currently leverage concurrency for parallel tool execution.
+
+* **Hardcoded configuration** - The test query and MCP server configurations are hardcoded. A real application would accept user input and support configuration files.
+
+## License
+
+[MIT License](https://opensource.org/license/mit) - Copyright (c) Rachel Bowyer 2025, 2026
