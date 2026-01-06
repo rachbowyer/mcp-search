@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="MCP Search Logo" width="200">
+</p>
+
 # MCP Search
 
 A proof of concept for adding web search and web fetch capabilities to a local LLM using the Model Context Protocol (MCP).
